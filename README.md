@@ -15,6 +15,7 @@ It replays the same persisted GraphQL requests that `instagram.com`'s **logged-o
   - Direct shareable profile routes (`/<username>`)
 - **Vercel Serverless Python API** (`api/`):
   - `GET /api/health` — deployment and environment variable check
+  - `GET /api/home_feed` — Instagram-style Home feed (Stories tray, chronological public posts/reels, suggested creators)
   - `GET /api/report?username=<handle>&max_posts=12&max_reels=12` — full profile + posts + reels + pagination cursors
   - `GET /api/profile?username=<handle>` — profile header & highlights
   - `GET /api/posts?username=<handle>&after=<cursor>&limit=12` — paginated feed posts

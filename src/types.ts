@@ -225,4 +225,53 @@ export interface ExploreReelsResponse {
   total: number;
 }
 
+export interface HomeStoryUser {
+  id: string;
+  username: string;
+  full_name: string | null;
+  profile_pic_url: string | null;
+  is_verified: boolean;
+  has_story: boolean;
+  highlights_count: number;
+}
+
+export interface HomeSuggestionUser {
+  id: string;
+  username: string;
+  full_name: string | null;
+  profile_pic_url: string | null;
+  is_verified: boolean;
+  follower_count: number | null;
+}
+
+export interface HomeFeedItem {
+  kind: "post" | "reel";
+  owner: MediaAuthorDetail;
+  id: string;
+  shortcode: string | null;
+  url: string | null;
+  type: string | null;
+  media_type?: number | null;
+  media_type_name?: string;
+  product_type: string | null;
+  caption?: string | null;
+  accessibility_caption?: string | null;
+  image_url: string | null;
+  carousel_media_count?: number | null;
+  like_count?: number | null;
+  comment_count?: number | null;
+  play_count?: number | null;
+  like_and_view_counts_disabled?: boolean;
+  author: AuthorRef | null;
+  is_collaboration: boolean;
+  estimated_taken_at: string | null;
+}
+
+export interface HomeFeedResponse {
+  retrieved_at: string;
+  stories: HomeStoryUser[];
+  feed: HomeFeedItem[];
+  suggestions: HomeSuggestionUser[];
+}
+
 export type ProfileTab = "posts" | "reels" | "osint";

@@ -29,6 +29,7 @@ class handler(BaseHTTPRequestHandler):
                 "runtime": "python",
                 "endpoints": [
                     "/api/health",
+                    "/api/home_feed",
                     "/api/report",
                     "/api/profile",
                     "/api/posts",

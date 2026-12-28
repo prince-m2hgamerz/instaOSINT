@@ -17,7 +17,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import api_client  # noqa: E402
-from api import item, media, posts, profile, reels, reels_feed, report  # noqa: E402
+from api import health, home_feed, item, media, posts, profile, reels, reels_feed, report  # noqa: E402
 from dev_server import DevRouter  # noqa: E402
 
 
@@ -211,6 +211,16 @@ class ServerlessRouteTests(unittest.TestCase):
             patch.object(reels, "make_client", side_effect=mock_factory),
             patch.object(reels_feed, "make_client", side_effect=mock_factory),
             patch.object(item, "make_client", side_effect=mock_factory),
+            patch.object(
+                home_feed,
+                "build_home_feed",
+                return_value={
+                    "retrieved_at": "2026-12-28T00:00:00+00:00",
+                    "stories": [{"id": "1", "username": "nasa"}],
+                    "feed": [],
+                    "suggestions": [],
+                },
+            ),
         ):
             # 200 report
             r = requests.get(f"{self.base}/api/report?username=@NASA", timeout=5)
@@ -236,6 +246,11 @@ class ServerlessRouteTests(unittest.TestCase):
             r = requests.get(f"{self.base}/api/reels_feed", timeout=5)
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.json()["total"], 1)
+
+            # 200 home_feed
+            r = requests.get(f"{self.base}/api/home_feed?usernames=nasa", timeout=5)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["stories"][0]["username"], "nasa")
 
             # 404 user not found
             r = requests.get(f"{self.base}/api/profile?username=missinguser", timeout=5)

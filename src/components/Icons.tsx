@@ -309,3 +309,63 @@ export const ShareIcon: React.FC<IconProps> = ({ size = 20, className }) => (
     <path d="M22 3 9.218 10.083M11.698 20.334 22 3.001H2l7.218 7.083 2.48 10.25Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
   </svg>
 );
+
+export const ExploreIcon: React.FC<IconProps & { active?: boolean }> = ({ size = 24, active, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <polygon
+      points="13.941 13.953 7.581 16.424 10.06 10.056 16.42 7.585 13.941 13.953"
+      fill={active ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth={active ? "2.4" : "2"} />
+  </svg>
+);
+
+export const HeartOutlineIcon: React.FC<IconProps & { filled?: boolean }> = ({ size = 24, filled, className }) =>
+  filled ? (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="#ff3040">
+      <path d="M16.792 3.904A4.989 4.989 0 0 1 21.5 9.122c0 3.072-2.652 4.959-5.197 7.222-2.512 2.243-3.865 3.469-4.303 3.752-.477-.309-2.143-1.823-4.303-3.752C5.141 14.072 2.5 12.167 2.5 9.122a4.989 4.989 0 0 1 4.708-5.218 4.21 4.21 0 0 1 3.675 1.941c.84 1.175.98 1.763 1.12 1.763s.278-.588 1.11-1.766a4.17 4.17 0 0 1 3.679-1.938Z" />
+    </svg>
+  ) : (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M16.792 3.904A4.989 4.989 0 0 1 21.5 9.122c0 3.072-2.652 4.959-5.197 7.222-2.512 2.243-3.865 3.469-4.303 3.752-.477-.309-2.143-1.823-4.303-3.752C5.141 14.072 2.5 12.167 2.5 9.122a4.989 4.989 0 0 1 4.708-5.218 4.21 4.21 0 0 1 3.675 1.941c.84 1.175.98 1.763 1.12 1.763s.278-.588 1.11-1.766a4.17 4.17 0 0 1 3.679-1.938Z"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+
+export const CommentOutlineIcon: React.FC<IconProps> = ({ size = 24, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path
+      d="M20.656 17.008a9.993 9.993 0 1 0-3.59 3.615L22 22Z"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const BookmarkIcon: React.FC<IconProps & { saved?: boolean }> = ({ size = 24, saved, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill={saved ? "currentColor" : "none"}>
+    <polygon
+      points="20 21 12 13.44 4 21 4 3 20 3 20 21"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const MoreDotsIcon: React.FC<IconProps> = ({ size = 20, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="12" cy="12" r="1.5" />
+    <circle cx="6" cy="12" r="1.5" />
+    <circle cx="18" cy="12" r="1.5" />
+  </svg>
+);
