@@ -174,7 +174,7 @@ export const ReelsGrid: React.FC<ReelsGridProps> = ({
             className="ig-primary-btn ig-watch-reels-btn"
             onClick={() => onSelectReel(0)}
           >
-            <VideoPlayIcon size={14} /> Watch Reels
+            <VideoPlayIcon size={14} /> Scroll Reels Feed
           </button>
           <span className="ig-reels-summary">
             {reels.length} loaded{totalPlays > 0 ? ` · ${formatCompactNumber(totalPlays)} views` : ""}
