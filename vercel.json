@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/*.py": {
+      "maxDuration": 60,
+      "includeFiles": "api_client.py",
+      "excludeFiles": "{src/**,dist/**,tests/**,node_modules/**,public/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|favicon\\.svg|robots\\.txt).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

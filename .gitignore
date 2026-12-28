@@ -1,0 +1,25 @@
+# Secrets & local environment files
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Node / Frontend build
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Vercel
+.vercel/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
