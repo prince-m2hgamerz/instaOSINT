@@ -254,3 +254,58 @@ export const CollabIcon: React.FC<IconProps> = ({ size = 16, className }) => (
     <path d="M3.5 19c.7-3 2.9-4.5 5.5-4.5s4.8 1.5 5.5 4.5M14.5 19c.4-2 1.8-3.2 3.8-3.2 1.4 0 2.5.6 3.2 1.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
   </svg>
 );
+
+export const VolumeOnIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
+export const VolumeOffIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor" />
+    <path d="m22 9-6 6M16 9l6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
+export const MusicNoteIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="M9 18V5l12-2v13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="6" cy="18" r="3" fill="currentColor" />
+    <circle cx="18" cy="16" r="3" fill="currentColor" />
+  </svg>
+);
+
+export const ChevronUpIcon: React.FC<IconProps> = ({ size = 20, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="m18 15-6-6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ChevronDownIcon: React.FC<IconProps> = ({ size = 20, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const PauseIcon: React.FC<IconProps> = ({ size = 28, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+    <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
+    <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
+  </svg>
+);
+
+export const InfoIcon: React.FC<IconProps> = ({ size = 20, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
+    <path d="M12 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="12" cy="7.5" r="1.2" fill="currentColor" />
+  </svg>
+);
+
+export const ShareIcon: React.FC<IconProps> = ({ size = 20, className }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="M22 3 9.218 10.083M11.698 20.334 22 3.001H2l7.218 7.083 2.48 10.25Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+  </svg>
+);

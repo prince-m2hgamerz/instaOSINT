@@ -119,11 +119,15 @@ export const PostsGrid: React.FC<PostsGridProps> = ({
   );
 };
 
+export type ReelSortMode = "default" | "plays" | "likes" | "comments";
+
 interface ReelsGridProps {
   reels: ReelItem[];
   isPrivate: boolean;
   pagination: PageInfo;
   loadingMore: boolean;
+  sortMode: ReelSortMode;
+  onChangeSort: (mode: ReelSortMode) => void;
   onSelectReel: (index: number) => void;
   onLoadMore: () => void;
 }
@@ -133,6 +137,8 @@ export const ReelsGrid: React.FC<ReelsGridProps> = ({
   isPrivate,
   pagination,
   loadingMore,
+  sortMode,
+  onChangeSort,
   onSelectReel,
   onLoadMore,
 }) => {
@@ -157,8 +163,45 @@ export const ReelsGrid: React.FC<ReelsGridProps> = ({
     );
   }
 
+  const totalPlays = reels.reduce((sum, r) => sum + (r.play_count ?? 0), 0);
+
   return (
     <>
+      <div className="ig-reels-toolbar">
+        <div className="ig-reels-toolbar-left">
+          <button
+            type="button"
+            className="ig-primary-btn ig-watch-reels-btn"
+            onClick={() => onSelectReel(0)}
+          >
+            <VideoPlayIcon size={14} /> Watch Reels
+          </button>
+          <span className="ig-reels-summary">
+            {reels.length} loaded{totalPlays > 0 ? ` · ${formatCompactNumber(totalPlays)} views` : ""}
+          </span>
+        </div>
+
+        <div className="ig-reels-sort-pills" role="group" aria-label="Sort reels">
+          {(
+            [
+              ["default", "Default"],
+              ["plays", "Most Viewed"],
+              ["likes", "Most Liked"],
+              ["comments", "Most Discussed"],
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className={`ig-sort-pill ${sortMode === mode ? "is-active" : ""}`}
+              onClick={() => onChangeSort(mode)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="ig-reels-grid">
         {reels.map((reel, index) => (
           <button
@@ -179,6 +222,11 @@ export const ReelsGrid: React.FC<ReelsGridProps> = ({
             )}
 
             <div className="ig-tile-badges">
+              {reel.is_collaboration && (
+                <span className="ig-tile-collab" title={`Co-authored with @${reel.author?.username}`}>
+                  <CollabIcon size={15} />
+                </span>
+              )}
               {reel.is_pinned && (
                 <span className="ig-tile-type-icon" title="Pinned reel">
                   <PinIcon size={17} />

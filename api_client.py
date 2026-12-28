@@ -545,6 +545,28 @@ def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str
         if isinstance(location, dict) and location.get("name")
         else None
     )
+    clips_meta = raw.get("clips_metadata") if isinstance(raw.get("clips_metadata"), dict) else {}
+    music_info = clips_meta.get("music_info") if isinstance(clips_meta.get("music_info"), dict) else None
+    orig_sound = clips_meta.get("original_sound_info") if isinstance(clips_meta.get("original_sound_info"), dict) else None
+    audio_info = None
+    if music_info and isinstance(music_info.get("music_asset_info"), dict):
+        asset = music_info["music_asset_info"]
+        consumption = music_info.get("music_consumption_info") or {}
+        audio_info = {
+            "title": asset.get("title"),
+            "artist": asset.get("display_artist"),
+            "is_original": False,
+            "is_trending": bool(consumption.get("is_trending_in_clips")),
+        }
+    elif orig_sound:
+        ig_artist = orig_sound.get("ig_artist") if isinstance(orig_sound.get("ig_artist"), dict) else {}
+        audio_info = {
+            "title": orig_sound.get("original_audio_title") or "Original audio",
+            "artist": ig_artist.get("username"),
+            "is_original": True,
+            "is_trending": False,
+        }
+
     media_type = raw.get("media_type")
     return {
         "id": pk,
@@ -557,6 +579,7 @@ def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str
         "video_url": video_versions[0]["url"] if video_versions else None,
         "video_versions": video_versions,
         "has_audio": raw.get("has_audio"),
+        "audio": audio_info,
         "width": raw.get("original_width"),
         "height": raw.get("original_height"),
         "caption": caption_text,

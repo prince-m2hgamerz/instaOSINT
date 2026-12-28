@@ -157,6 +157,13 @@ export interface CarouselSlide {
   accessibility_caption: string | null;
 }
 
+export interface AudioInfo {
+  title: string | null;
+  artist: string | null;
+  is_original: boolean;
+  is_trending: boolean;
+}
+
 export interface MediaDetail {
   id: string;
   shortcode: string | null;
@@ -168,6 +175,7 @@ export interface MediaDetail {
   video_url: string | null;
   video_versions: VideoVersion[];
   has_audio: boolean | null;
+  audio?: AudioInfo | null;
   width: number | null;
   height: number | null;
   caption: string | null;

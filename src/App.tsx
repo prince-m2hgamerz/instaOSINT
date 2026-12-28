@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HighlightsBar } from "./components/HighlightsBar";
 import {
   GridIcon,
@@ -8,10 +8,11 @@ import {
   ReelsIcon,
   SearchIcon,
 } from "./components/Icons";
-import { PostsGrid, ReelsGrid } from "./components/MediaGrid";
+import { PostsGrid, ReelsGrid, type ReelSortMode } from "./components/MediaGrid";
 import { MediaModal } from "./components/MediaModal";
 import { OsintPanel } from "./components/OsintPanel";
 import { ProfileHeader } from "./components/ProfileHeader";
+import { ReelViewerModal } from "./components/ReelViewerModal";
 import { SearchDrawer } from "./components/SearchDrawer";
 import { Sidebar } from "./components/Sidebar";
 import type {
@@ -74,9 +75,24 @@ export const App: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [recents, setRecents] = useState<RecentSearch[]>(loadRecents);
+  const [reelSort, setReelSort] = useState<ReelSortMode>("default");
+  const [reelViewerIndex, setReelViewerIndex] = useState<number | null>(null);
   const [modalSelection, setModalSelection] = useState<
     { kind: "post"; index: number } | { kind: "reel"; index: number } | null
   >(null);
+
+  const sortedReels = useMemo(() => {
+    if (!report) return [];
+    const list = [...report.reels];
+    if (reelSort === "plays") {
+      list.sort((a, b) => (b.play_count ?? -1) - (a.play_count ?? -1));
+    } else if (reelSort === "likes") {
+      list.sort((a, b) => (b.like_count ?? -1) - (a.like_count ?? -1));
+    } else if (reelSort === "comments") {
+      list.sort((a, b) => (b.comment_count ?? -1) - (a.comment_count ?? -1));
+    }
+    return list;
+  }, [report, reelSort]);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -134,6 +150,8 @@ export const App: React.FC = () => {
       setErrorMsg(null);
       setSearchOpen(false);
       setModalSelection(null);
+      setReelViewerIndex(null);
+      setReelSort("default");
       setQuickInput(clean);
 
       if (options?.pushUrl !== false) {
@@ -198,6 +216,7 @@ export const App: React.FC = () => {
     abortRef.current?.abort();
     setSearchOpen(false);
     setModalSelection(null);
+    setReelViewerIndex(null);
     setReport(null);
     setErrorMsg(null);
     setQuickInput("");
@@ -542,11 +561,13 @@ export const App: React.FC = () => {
 
             {activeTab === "reels" && (
               <ReelsGrid
-                reels={report.reels}
+                reels={sortedReels}
                 isPrivate={report.profile.is_private}
                 pagination={report.pagination.reels}
                 loadingMore={loadingMore}
-                onSelectReel={(idx) => setModalSelection({ kind: "reel", index: idx })}
+                sortMode={reelSort}
+                onChangeSort={setReelSort}
+                onSelectReel={(idx) => setReelViewerIndex(idx)}
                 onLoadMore={() => void handleLoadMoreReels()}
               />
             )}
@@ -562,15 +583,28 @@ export const App: React.FC = () => {
       </main>
 
       {report && (
-        <MediaModal
-          selection={modalSelection}
-          profile={report.profile}
-          posts={report.posts}
-          reels={report.reels}
-          onClose={() => setModalSelection(null)}
-          onChangeSelection={setModalSelection}
-          onSelectUsername={(u) => void fetchProfile(u)}
-        />
+        <>
+          <MediaModal
+            selection={modalSelection}
+            profile={report.profile}
+            posts={report.posts}
+            reels={sortedReels}
+            onClose={() => setModalSelection(null)}
+            onChangeSelection={setModalSelection}
+            onSelectUsername={(u) => void fetchProfile(u)}
+          />
+          <ReelViewerModal
+            reels={sortedReels}
+            index={reelViewerIndex}
+            profile={report.profile}
+            pagination={report.pagination.reels}
+            loadingMore={loadingMore}
+            onClose={() => setReelViewerIndex(null)}
+            onChangeIndex={setReelViewerIndex}
+            onLoadMore={() => void handleLoadMoreReels()}
+            onSelectUsername={(u) => void fetchProfile(u)}
+          />
+        </>
       )}
     </div>
   );
