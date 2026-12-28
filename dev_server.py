@@ -22,7 +22,7 @@ if str(ROOT_DIR) not in sys.path:
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
-from api import health, item, media, posts, profile, reels, report  # noqa: E402
+from api import health, item, media, posts, profile, reels, reels_feed, report  # noqa: E402
 
 ROUTES = {
     "/api/health": health.handler,
@@ -30,6 +30,7 @@ ROUTES = {
     "/api/profile": profile.handler,
     "/api/posts": posts.handler,
     "/api/reels": reels.handler,
+    "/api/reels_feed": reels_feed.handler,
     "/api/item": item.handler,
     "/api/media": media.handler,
 }

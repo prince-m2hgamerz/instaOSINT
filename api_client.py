@@ -508,6 +508,87 @@ def _extract_media_from_html(html_text: str, shortcode: str) -> Optional[Dict[st
     return None
 
 
+def _find_key_recursive(obj: Any, key: str) -> Any:
+    if isinstance(obj, dict):
+        if key in obj:
+            return obj[key]
+        for value in obj.values():
+            found = _find_key_recursive(value, key)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for value in obj:
+            found = _find_key_recursive(value, key)
+            if found is not None:
+                return found
+    return None
+
+
+def _extract_explore_reels_from_html(html_text: str) -> Dict[str, Any]:
+    sections_raw: Optional[List[Any]] = None
+    for match in JSON_SCRIPT_RE.finditer(html_text or ""):
+        raw_json = match.group(1)
+        if "popular_search_home_sections" not in raw_json:
+            continue
+        try:
+            parsed = json.loads(raw_json)
+        except (ValueError, TypeError):
+            continue
+        found = _find_key_recursive(parsed, "popular_search_home_sections")
+        if isinstance(found, list):
+            sections_raw = found
+            break
+
+    sections: List[Dict[str, str]] = []
+    items: List[Dict[str, Any]] = []
+    seen_codes: set[str] = set()
+
+    for sec in sections_raw or []:
+        if not isinstance(sec, dict):
+            continue
+        sec_id = str(sec.get("section") or "")
+        sec_title = str(sec.get("display_title") or sec_id or "Trending")
+        edges = ((sec.get("entries_connection") or {}).get("edges")) or []
+        sec_count = 0
+
+        for edge in edges:
+            node = (edge or {}).get("node") or {}
+            kw = node.get("keyword") or {}
+            media = kw.get("featured_reel_media") or {}
+            code = media.get("code")
+            video_versions = _extract_video_versions(media)
+            if not code or not video_versions or code in seen_codes:
+                continue
+            seen_codes.add(code)
+            sec_count += 1
+            items.append(
+                {
+                    "id": str(media.get("id") or media.get("pk") or code),
+                    "shortcode": code,
+                    "url": f"{BASE_URL}/reel/{code}/",
+                    "image_url": kw.get("thumbnail_url"),
+                    "video_url": video_versions[0]["url"],
+                    "video_versions": video_versions,
+                    "topic": kw.get("display_name") or kw.get("keyword_text"),
+                    "keyword": kw.get("keyword_text"),
+                    "media_count": kw.get("media_count"),
+                    "section": sec_id,
+                    "section_title": sec_title,
+                    "rank": node.get("rank"),
+                }
+            )
+
+        if sec_count > 0:
+            sections.append({"id": sec_id, "title": sec_title})
+
+    return {
+        "retrieved_at": utc_now_iso(),
+        "sections": sections,
+        "items": items,
+        "total": len(items),
+    }
+
+
 def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str, Any]:
     pk = str(raw.get("pk") or "")
     code = raw.get("code")
@@ -567,6 +648,19 @@ def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str
             "is_trending": False,
         }
 
+    raw_user = raw.get("user") if isinstance(raw.get("user"), dict) else None
+    author_info = (
+        {
+            "id": str(raw_user.get("pk") or raw_user.get("id") or ""),
+            "username": raw_user.get("username"),
+            "full_name": raw_user.get("full_name"),
+            "profile_pic_url": raw_user.get("profile_pic_url") or raw_user.get("profile_image_uri"),
+            "is_verified": bool(raw_user.get("is_verified")),
+        }
+        if raw_user and raw_user.get("username")
+        else None
+    )
+
     media_type = raw.get("media_type")
     return {
         "id": pk,
@@ -575,6 +669,7 @@ def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str
         "media_type": media_type,
         "media_type_name": _media_type_name(media_type),
         "product_type": raw.get("product_type"),
+        "author": author_info,
         "image_url": _best_image_url(raw),
         "video_url": video_versions[0]["url"] if video_versions else None,
         "video_versions": video_versions,
@@ -1060,6 +1155,50 @@ class InstagramClient:
         if last_error is not None:
             raise last_error
         raise UserNotFoundError(f"No Instagram post or reel found for '{code}'")
+
+    def get_explore_reels(self) -> Dict[str, Any]:
+        """Fetch Instagram's logged-out public explore/trending Reels feed."""
+        url = f"{BASE_URL}/explore/"
+        attempts = self.max_retries + 1
+        last_error: Optional[InstagramError] = None
+
+        for attempt in range(attempts):
+            self._throttle()
+            try:
+                resp = self.session.get(url, headers=self._document_headers(), timeout=self.timeout)
+            except requests.RequestException as exc:
+                self._last_request_ts = time.time()
+                last_error = APIError(f"Network error while fetching explore reels: {exc}")
+                if attempt + 1 < attempts:
+                    time.sleep(self._backoff_seconds(attempt))
+                continue
+            self._last_request_ts = time.time()
+            status = resp.status_code
+
+            if status == 429:
+                last_error = RateLimitedError("Instagram rate-limited the explore reels request (HTTP 429)")
+                if attempt + 1 < attempts:
+                    time.sleep(self._backoff_seconds(attempt, resp.headers.get("Retry-After")))
+                continue
+            if status >= 500:
+                last_error = APIError(f"Instagram server error on explore page (HTTP {status})")
+                if attempt + 1 < attempts:
+                    time.sleep(self._backoff_seconds(attempt))
+                continue
+            if status >= 400:
+                raise APIError(f"Explore page request failed (HTTP {status})")
+
+            html_text = resp.content.decode("utf-8", errors="replace")
+            self._absorb_html(html_text)
+            payload = _extract_explore_reels_from_html(html_text)
+            if payload["items"]:
+                return payload
+            last_error = APIError("No playable explore reels were returned by Instagram")
+            if attempt + 1 < attempts:
+                time.sleep(self._backoff_seconds(attempt))
+
+        assert last_error is not None
+        raise last_error
 
     # ------------------------------------------------------------------ #
     # Combined OSINT report

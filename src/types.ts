@@ -164,6 +164,14 @@ export interface AudioInfo {
   is_trending: boolean;
 }
 
+export interface MediaAuthorDetail {
+  id: string;
+  username: string;
+  full_name: string | null;
+  profile_pic_url: string | null;
+  is_verified: boolean;
+}
+
 export interface MediaDetail {
   id: string;
   shortcode: string | null;
@@ -171,6 +179,7 @@ export interface MediaDetail {
   media_type: number | null;
   media_type_name: string;
   product_type: string | null;
+  author?: MediaAuthorDetail | null;
   image_url: string | null;
   video_url: string | null;
   video_versions: VideoVersion[];
@@ -187,6 +196,33 @@ export interface MediaDetail {
   taken_at_iso: string | null;
   location: { id: string | number | null; name: string } | null;
   carousel_media: CarouselSlide[];
+}
+
+export interface ExploreSection {
+  id: string;
+  title: string;
+}
+
+export interface ExploreReelItem {
+  id: string;
+  shortcode: string;
+  url: string;
+  image_url: string | null;
+  video_url: string;
+  video_versions: VideoVersion[];
+  topic: string | null;
+  keyword: string | null;
+  media_count: number | null;
+  section: string;
+  section_title: string;
+  rank: number | null;
+}
+
+export interface ExploreReelsResponse {
+  retrieved_at: string;
+  sections: ExploreSection[];
+  items: ExploreReelItem[];
+  total: number;
 }
 
 export type ProfileTab = "posts" | "reels" | "osint";

@@ -13,10 +13,12 @@ import {
 
 interface SidebarProps {
   hasProfile: boolean;
+  isReelsFeed: boolean;
   activeTab: ProfileTab;
   searchOpen: boolean;
   theme: "light" | "dark";
   onGoHome: () => void;
+  onOpenReelsFeed: () => void;
   onToggleSearch: () => void;
   onSelectTab: (tab: ProfileTab) => void;
   onExportJson: () => void;
@@ -25,10 +27,12 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   hasProfile,
+  isReelsFeed,
   activeTab,
   searchOpen,
   theme,
   onGoHome,
+  onOpenReelsFeed,
   onToggleSearch,
   onSelectTab,
   onExportJson,
@@ -56,11 +60,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <nav className="ig-nav-list">
             <button
               type="button"
-              className={`ig-nav-item ${!searchOpen && !hasProfile ? "is-active" : ""}`}
+              className={`ig-nav-item ${!searchOpen && !hasProfile && !isReelsFeed ? "is-active" : ""}`}
               onClick={onGoHome}
               title="Home"
             >
-              <HomeIcon size={24} active={!searchOpen && !hasProfile} />
+              <HomeIcon size={24} active={!searchOpen && !hasProfile && !isReelsFeed} />
               <span className="ig-nav-label">Home</span>
             </button>
 
@@ -76,21 +80,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <button
               type="button"
-              className={`ig-nav-item ${!searchOpen && hasProfile && activeTab === "reels" ? "is-active" : ""}`}
-              onClick={() => (hasProfile ? onSelectTab("reels") : onToggleSearch())}
-              title="Reels"
+              className={`ig-nav-item ${!searchOpen && isReelsFeed ? "is-active" : ""}`}
+              onClick={onOpenReelsFeed}
+              title="Browse Reels feed"
             >
-              <ReelsIcon size={24} active={!searchOpen && hasProfile && activeTab === "reels"} />
+              <ReelsIcon size={24} active={!searchOpen && isReelsFeed} />
               <span className="ig-nav-label">Reels</span>
             </button>
 
             <button
               type="button"
-              className={`ig-nav-item ${!searchOpen && hasProfile && activeTab === "osint" ? "is-active" : ""}`}
+              className={`ig-nav-item ${!searchOpen && hasProfile && !isReelsFeed && activeTab === "osint" ? "is-active" : ""}`}
               onClick={() => (hasProfile ? onSelectTab("osint") : onToggleSearch())}
               title="OSINT Inspector"
             >
-              <InspectorIcon size={24} active={!searchOpen && hasProfile && activeTab === "osint"} />
+              <InspectorIcon size={24} active={!searchOpen && hasProfile && !isReelsFeed && activeTab === "osint"} />
               <span className="ig-nav-label">OSINT Data</span>
             </button>
 
@@ -125,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Bottom Navigation */}
       <nav className="ig-mobile-bottom-nav" aria-label="Mobile navigation">
         <button type="button" className="ig-mobile-nav-btn" onClick={onGoHome} aria-label="Home">
-          <HomeIcon size={24} active={!searchOpen && !hasProfile} />
+          <HomeIcon size={24} active={!searchOpen && !hasProfile && !isReelsFeed} />
         </button>
         <button type="button" className="ig-mobile-nav-btn" onClick={onToggleSearch} aria-label="Search">
           <SearchIcon size={24} active={searchOpen} />
@@ -133,10 +137,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           className="ig-mobile-nav-btn"
-          onClick={() => (hasProfile ? onSelectTab("reels") : onToggleSearch())}
+          onClick={onOpenReelsFeed}
           aria-label="Reels"
         >
-          <ReelsIcon size={24} active={hasProfile && activeTab === "reels"} />
+          <ReelsIcon size={24} active={isReelsFeed} />
         </button>
         <button
           type="button"
@@ -144,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => (hasProfile ? onSelectTab("osint") : onToggleSearch())}
           aria-label="OSINT Data"
         >
-          <InspectorIcon size={24} active={hasProfile && activeTab === "osint"} />
+          <InspectorIcon size={24} active={hasProfile && !isReelsFeed && activeTab === "osint"} />
         </button>
         <button type="button" className="ig-mobile-nav-btn" onClick={onToggleTheme} aria-label="Switch theme">
           <SunMoonIcon size={22} />

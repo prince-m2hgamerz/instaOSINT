@@ -33,6 +33,7 @@ class handler(BaseHTTPRequestHandler):
                     "/api/profile",
                     "/api/posts",
                     "/api/reels",
+                    "/api/reels_feed",
                     "/api/item",
                     "/api/media",
                 ],

@@ -12,6 +12,7 @@ import { PostsGrid, ReelsGrid, type ReelSortMode } from "./components/MediaGrid"
 import { MediaModal } from "./components/MediaModal";
 import { OsintPanel } from "./components/OsintPanel";
 import { ProfileHeader } from "./components/ProfileHeader";
+import { ReelsFeedView } from "./components/ReelsFeedView";
 import { ReelViewerModal } from "./components/ReelViewerModal";
 import { SearchDrawer } from "./components/SearchDrawer";
 import { Sidebar } from "./components/Sidebar";
@@ -52,22 +53,24 @@ function loadTheme(): "light" | "dark" {
   return "light";
 }
 
-function readUsernameFromLocation(): string {
+function readRouteFromLocation(): { mode: "reels" | "profile" | "home"; username: string } {
   const params = new URLSearchParams(window.location.search);
   const queryUser = params.get("u") || params.get("username");
-  if (queryUser) return extractUsernameInput(queryUser);
+  if (queryUser) return { mode: "profile", username: extractUsernameInput(queryUser) };
 
   const path = window.location.pathname.replace(/^\/+|\/+$/g, "");
-  if (!path || path === "index.html") return "";
+  if (!path || path === "index.html") return { mode: "home", username: "" };
   const firstSegment = path.split("/")[0];
-  if (!firstSegment || firstSegment === "api") return "";
-  return extractUsernameInput(firstSegment);
+  if (firstSegment.toLowerCase() === "reels") return { mode: "reels", username: "" };
+  if (!firstSegment || firstSegment === "api") return { mode: "home", username: "" };
+  return { mode: "profile", username: extractUsernameInput(firstSegment) };
 }
 
 export const App: React.FC = () => {
   const [theme, setTheme] = useState<"light" | "dark">(loadTheme);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [report, setReport] = useState<FullReport | null>(null);
+  const [isReelsFeed, setIsReelsFeed] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickInput, setQuickInput] = useState("");
@@ -148,6 +151,7 @@ export const App: React.FC = () => {
 
       setLoading(true);
       setErrorMsg(null);
+      setIsReelsFeed(false);
       setSearchOpen(false);
       setModalSelection(null);
       setReelViewerIndex(null);
@@ -193,15 +197,26 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    const initialUser = readUsernameFromLocation();
-    if (initialUser) {
-      void fetchProfile(initialUser, { pushUrl: false });
+    const initial = readRouteFromLocation();
+    if (initial.mode === "reels") {
+      setIsReelsFeed(true);
+      document.title = "Reels • Instagram OSINT";
+    } else if (initial.mode === "profile" && initial.username) {
+      void fetchProfile(initial.username, { pushUrl: false });
     }
     const onPopState = () => {
-      const u = readUsernameFromLocation();
-      if (u) {
-        void fetchProfile(u, { pushUrl: false });
+      const route = readRouteFromLocation();
+      if (route.mode === "reels") {
+        setIsReelsFeed(true);
+        setSearchOpen(false);
+        setModalSelection(null);
+        setReelViewerIndex(null);
+        document.title = "Reels • Instagram OSINT";
+      } else if (route.mode === "profile" && route.username) {
+        setIsReelsFeed(false);
+        void fetchProfile(route.username, { pushUrl: false });
       } else {
+        setIsReelsFeed(false);
         setReport(null);
         setErrorMsg(null);
         setQuickInput("");
@@ -214,6 +229,7 @@ export const App: React.FC = () => {
 
   const handleGoHome = () => {
     abortRef.current?.abort();
+    setIsReelsFeed(false);
     setSearchOpen(false);
     setModalSelection(null);
     setReelViewerIndex(null);
@@ -223,6 +239,20 @@ export const App: React.FC = () => {
     document.title = "Instagram • Public Profile OSINT";
     if (window.location.pathname !== "/") {
       window.history.pushState({}, "", "/");
+    }
+  };
+
+  const handleOpenReelsFeed = () => {
+    abortRef.current?.abort();
+    setLoading(false);
+    setSearchOpen(false);
+    setModalSelection(null);
+    setReelViewerIndex(null);
+    setErrorMsg(null);
+    setIsReelsFeed(true);
+    document.title = "Reels • Instagram OSINT";
+    if (window.location.pathname !== "/reels") {
+      window.history.pushState({ reels: true }, "", "/reels");
     }
   };
 
@@ -334,12 +364,15 @@ export const App: React.FC = () => {
     <div className="ig-shell">
       <Sidebar
         hasProfile={Boolean(report)}
+        isReelsFeed={isReelsFeed}
         activeTab={activeTab}
         searchOpen={searchOpen}
         theme={theme}
         onGoHome={handleGoHome}
+        onOpenReelsFeed={handleOpenReelsFeed}
         onToggleSearch={() => setSearchOpen((o) => !o)}
         onSelectTab={(tab) => {
+          setIsReelsFeed(false);
           setSearchOpen(false);
           setActiveTab(tab);
         }}
@@ -374,7 +407,7 @@ export const App: React.FC = () => {
         </form>
       </header>
 
-      <main className="ig-main">
+      <main className={`ig-main ${isReelsFeed ? "is-reels-feed" : ""}`}>
         {health && !health.configured && (
           <div className="ig-banner ig-banner-warn" role="alert">
             <strong>Vercel setup incomplete:</strong> Missing environment variable(s){" "}
@@ -383,7 +416,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Quick Top Bar on Desktop when viewing a profile */}
-        {report && (
+        {!isReelsFeed && report && (
           <div className="ig-desktop-topbar">
             <form className="ig-topbar-search" onSubmit={handleQuickSubmit}>
               <SearchIcon size={15} className="ig-search-input-icon" />
@@ -429,8 +462,13 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* Global Instagram Reels Doom-Scroll Feed */}
+        {isReelsFeed && (
+          <ReelsFeedView onSelectUsername={(u) => void fetchProfile(u)} />
+        )}
+
         {/* Landing Home Screen */}
-        {!loading && !report && (
+        {!isReelsFeed && !loading && !report && (
           <section className="ig-home-hero">
             <div className="ig-hero-card">
               <div className="ig-hero-logo">
@@ -457,6 +495,14 @@ export const App: React.FC = () => {
                   Inspect Profile
                 </button>
               </form>
+
+              <button
+                type="button"
+                className="ig-secondary-btn ig-hero-reels-btn"
+                onClick={handleOpenReelsFeed}
+              >
+                <ReelsIcon size={16} /> Browse Reels Feed
+              </button>
 
               <div className="ig-hero-samples">
                 <span>Try public profiles:</span>
@@ -500,7 +546,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Active Profile View */}
-        {!loading && report && (
+        {!isReelsFeed && !loading && report && (
           <div className="ig-profile-container">
             <ProfileHeader
               profile={report.profile}
