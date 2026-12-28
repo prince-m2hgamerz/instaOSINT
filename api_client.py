@@ -67,8 +67,10 @@ DOC_ID_ENV_NAMES = {
 }
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+SHORTCODE_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 LSD_SCRIPT_RE = re.compile(r'<script id="__eqmc"[^>]*>(\{.*?\})</script>', re.DOTALL)
 LSD_FALLBACK_RE = re.compile(r'"lsd"\s*:\s*"([A-Za-z0-9_-]+)"')
+JSON_SCRIPT_RE = re.compile(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', re.DOTALL)
 
 MEDIA_TYPE_NAMES = {1: "image", 2: "video", 8: "carousel"}
 # Instagram media ids (pk) embed a millisecond timestamp in their top bits.
@@ -178,6 +180,24 @@ def normalize_username(value: str) -> str:
             f"Invalid Instagram username {value!r}: use 1-30 letters, digits, periods or underscores"
         )
     return text.lower()
+
+
+def normalize_shortcode(value: str) -> str:
+    """Validate a post/reel shortcode or Instagram media URL and return the shortcode."""
+    text = (value or "").strip()
+    if not text:
+        raise ValueError("A media shortcode is required")
+    if "instagram.com/" in text or text.lower().startswith("instagram.com/"):
+        path = urlsplit(text if "://" in text else "https://" + text).path
+        parts = [p for p in path.split("/") if p]
+        for idx, part in enumerate(parts):
+            if part.lower() in ("p", "reel", "reels", "tv") and idx + 1 < len(parts):
+                text = parts[idx + 1]
+                break
+    text = text.strip().strip("/")
+    if not SHORTCODE_RE.match(text):
+        raise ValueError(f"Invalid Instagram shortcode {value!r}")
+    return text
 
 
 def utc_now_iso() -> str:
@@ -422,6 +442,132 @@ def _page_summary(page_info: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "has_next_page": bool(page_info.get("has_next_page")),
         "end_cursor": page_info.get("end_cursor"),
+    }
+
+
+def _best_image_url(node: Dict[str, Any]) -> Optional[str]:
+    candidates = ((node.get("image_versions2") or {}).get("candidates")) or []
+    for cand in candidates:
+        if isinstance(cand, dict) and cand.get("url"):
+            return cand["url"]
+    return node.get("display_uri")
+
+
+def _extract_video_versions(node: Dict[str, Any]) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for item in node.get("video_versions") or []:
+        if not isinstance(item, dict) or not item.get("url"):
+            continue
+        out.append(
+            {
+                "url": item["url"],
+                "type": item.get("type"),
+                "width": item.get("width"),
+                "height": item.get("height"),
+            }
+        )
+    return out
+
+
+def _find_media_dict(obj: Any, shortcode: str) -> Optional[Dict[str, Any]]:
+    if isinstance(obj, dict):
+        if obj.get("code") == shortcode and (
+            "video_versions" in obj or "carousel_media" in obj or "image_versions2" in obj
+        ):
+            return obj
+        for value in obj.values():
+            found = _find_media_dict(value, shortcode)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for value in obj:
+            found = _find_media_dict(value, shortcode)
+            if found is not None:
+                return found
+    return None
+
+
+def _extract_media_from_html(html_text: str, shortcode: str) -> Optional[Dict[str, Any]]:
+    for match in JSON_SCRIPT_RE.finditer(html_text or ""):
+        raw_json = match.group(1)
+        if shortcode not in raw_json:
+            continue
+        if (
+            "video_versions" not in raw_json
+            and "carousel_media" not in raw_json
+            and "image_versions2" not in raw_json
+        ):
+            continue
+        try:
+            parsed = json.loads(raw_json)
+        except (ValueError, TypeError):
+            continue
+        found = _find_media_dict(parsed, shortcode)
+        if found is not None:
+            return found
+    return None
+
+
+def _normalize_media_detail(raw: Dict[str, Any], canonical_url: str) -> Dict[str, Any]:
+    pk = str(raw.get("pk") or "")
+    code = raw.get("code")
+    caption = raw.get("caption")
+    caption_text = (
+        caption.get("text")
+        if isinstance(caption, dict)
+        else (caption if isinstance(caption, str) else None)
+    )
+    video_versions = _extract_video_versions(raw)
+    carousel_slides: List[Dict[str, Any]] = []
+    for slide in raw.get("carousel_media") or []:
+        if not isinstance(slide, dict):
+            continue
+        slide_videos = _extract_video_versions(slide)
+        slide_media_type = slide.get("media_type")
+        carousel_slides.append(
+            {
+                "id": str(slide.get("pk") or slide.get("id") or ""),
+                "media_type": slide_media_type,
+                "media_type_name": _media_type_name(slide_media_type),
+                "image_url": _best_image_url(slide),
+                "video_url": slide_videos[0]["url"] if slide_videos else None,
+                "video_versions": slide_videos,
+                "width": slide.get("original_width"),
+                "height": slide.get("original_height"),
+                "accessibility_caption": slide.get("accessibility_caption"),
+            }
+        )
+
+    taken_at = raw.get("taken_at")
+    location = raw.get("location")
+    location_info = (
+        {"id": location.get("pk"), "name": location.get("name")}
+        if isinstance(location, dict) and location.get("name")
+        else None
+    )
+    media_type = raw.get("media_type")
+    return {
+        "id": pk,
+        "shortcode": code,
+        "url": canonical_url,
+        "media_type": media_type,
+        "media_type_name": _media_type_name(media_type),
+        "product_type": raw.get("product_type"),
+        "image_url": _best_image_url(raw),
+        "video_url": video_versions[0]["url"] if video_versions else None,
+        "video_versions": video_versions,
+        "has_audio": raw.get("has_audio"),
+        "width": raw.get("original_width"),
+        "height": raw.get("original_height"),
+        "caption": caption_text,
+        "accessibility_caption": raw.get("accessibility_caption"),
+        "like_count": raw.get("like_count"),
+        "comment_count": raw.get("comment_count"),
+        "like_and_view_counts_disabled": bool(raw.get("like_and_view_counts_disabled")),
+        "taken_at_unix": taken_at,
+        "taken_at_iso": iso_from_unix(taken_at) or estimate_taken_at(pk),
+        "location": location_info,
+        "carousel_media": carousel_slides,
     }
 
 
@@ -836,6 +982,61 @@ class InstagramClient:
     ) -> Dict[str, Any]:
         """Return one paginated slice of reels plus ``pagination`` metadata."""
         return self._get_tab_page("reels", username, after=after, limit=limit)
+
+    def get_media_detail(self, shortcode: str, kind: Optional[str] = None) -> Dict[str, Any]:
+        """Fetch playable video URLs, carousel slides, and metadata for a post/reel."""
+        code = normalize_shortcode(shortcode)
+        prefix = "reel" if kind == "reel" else "p"
+        candidate_urls = [f"{BASE_URL}/{prefix}/{code}/"]
+        alt_prefix = "p" if prefix == "reel" else "reel"
+        candidate_urls.append(f"{BASE_URL}/{alt_prefix}/{code}/")
+
+        attempts = self.max_retries + 1
+        last_error: Optional[InstagramError] = None
+
+        for url in candidate_urls:
+            for attempt in range(attempts):
+                self._throttle()
+                try:
+                    resp = self.session.get(url, headers=self._document_headers(), timeout=self.timeout)
+                except requests.RequestException as exc:
+                    self._last_request_ts = time.time()
+                    last_error = APIError(f"Network error while fetching media page: {exc}")
+                    if attempt + 1 < attempts:
+                        time.sleep(self._backoff_seconds(attempt))
+                    continue
+                self._last_request_ts = time.time()
+                status = resp.status_code
+
+                if status == 429:
+                    last_error = RateLimitedError("Instagram rate-limited the media page request (HTTP 429)")
+                    if attempt + 1 < attempts:
+                        time.sleep(self._backoff_seconds(attempt, resp.headers.get("Retry-After")))
+                    continue
+                if status == 404:
+                    break
+                if status >= 500:
+                    last_error = APIError(f"Instagram server error on media page (HTTP {status})")
+                    if attempt + 1 < attempts:
+                        time.sleep(self._backoff_seconds(attempt))
+                    continue
+                if status >= 400:
+                    last_error = APIError(f"Media page request failed (HTTP {status})")
+                    break
+
+                html_text = resp.content.decode("utf-8", errors="replace")
+                self._absorb_html(html_text)
+                raw = _extract_media_from_html(html_text, code)
+                if raw is not None:
+                    return _normalize_media_detail(raw, url)
+                last_error = APIError(
+                    f"Playable media details for '{code}' were not exposed in the logged-out page"
+                )
+                break
+
+        if last_error is not None:
+            raise last_error
+        raise UserNotFoundError(f"No Instagram post or reel found for '{code}'")
 
     # ------------------------------------------------------------------ #
     # Combined OSINT report

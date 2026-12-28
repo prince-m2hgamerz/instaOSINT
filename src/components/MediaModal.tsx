@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import type { PostItem, ProfileData, ReelItem } from "../types";
+import React, { useEffect, useRef, useState } from "react";
+import type { MediaDetail, PostItem, ProfileData, ReelItem } from "../types";
 import {
   formatCompactNumber,
   formatDateTimeUtc,
@@ -44,6 +44,14 @@ export const MediaModal: React.FC<MediaModalProps> = ({
   onSelectUsername,
 }) => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [detail, setDetail] = useState<MediaDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [useVideoProxy, setUseVideoProxy] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const detailCacheRef = useRef<Map<string, MediaDetail>>(new Map());
 
   const total = selection
     ? selection.kind === "post"
@@ -51,6 +59,78 @@ export const MediaModal: React.FC<MediaModalProps> = ({
       : reels.length
     : 0;
   const currentIndex = selection?.index ?? -1;
+
+  const item =
+    selection && currentIndex >= 0
+      ? selection.kind === "post"
+        ? posts[currentIndex]
+        : reels[currentIndex]
+      : null;
+
+  const isReel = selection?.kind === "reel";
+  const postItem = !isReel && item ? (item as PostItem) : null;
+  const reelItem = isReel && item ? (item as ReelItem) : null;
+  const shortcode = item?.shortcode ?? null;
+  const needsMediaDetail = Boolean(
+    shortcode &&
+      (isReel ||
+        postItem?.media_type === 2 ||
+        postItem?.media_type === 8 ||
+        (postItem?.carousel_media_count ?? 0) > 1)
+  );
+
+  useEffect(() => {
+    setSlideIndex(0);
+    setUseVideoProxy(false);
+    setVideoFailed(false);
+    setDetailError(null);
+
+    if (!selection || !shortcode || !needsMediaDetail) {
+      setDetail(null);
+      setDetailLoading(false);
+      return;
+    }
+
+    const cacheKey = `${selection.kind}:${shortcode}`;
+    const cached = detailCacheRef.current.get(cacheKey);
+    if (cached) {
+      setDetail(cached);
+      setDetailLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setDetail(null);
+    setDetailLoading(true);
+
+    const qs = new URLSearchParams({
+      shortcode,
+      kind: selection.kind,
+    });
+    fetch(`/api/item?${qs.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok) {
+          throw new Error(body?.error || `Failed to load media (${res.status})`);
+        }
+        return body as MediaDetail;
+      })
+      .then((loaded) => {
+        detailCacheRef.current.set(cacheKey, loaded);
+        setDetail(loaded);
+      })
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setDetailError((err as Error).message || "Could not load playable media.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setDetailLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selection, shortcode, needsMediaDetail]);
 
   useEffect(() => {
     if (!selection) return;
@@ -67,15 +147,26 @@ export const MediaModal: React.FC<MediaModalProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selection, currentIndex, total, onClose, onChangeSelection]);
 
-  if (!selection) return null;
+  if (!selection || !item) return null;
 
-  const item =
-    selection.kind === "post" ? posts[selection.index] : reels[selection.index];
-  if (!item) return null;
+  const slides = detail?.carousel_media ?? [];
+  const hasCarousel = slides.length > 0;
+  const activeSlide = hasCarousel ? slides[Math.min(slideIndex, slides.length - 1)] : null;
 
-  const isReel = selection.kind === "reel";
-  const postItem = !isReel ? (item as PostItem) : null;
-  const reelItem = isReel ? (item as ReelItem) : null;
+  const rawVideoUrl = activeSlide?.video_url ?? detail?.video_url ?? null;
+  const activeVideoUrl = rawVideoUrl
+    ? useVideoProxy
+      ? proxyMediaUrl(rawVideoUrl)
+      : rawVideoUrl
+    : null;
+  const activeImageUrl =
+    activeSlide?.image_url ?? detail?.image_url ?? item.image_url ?? null;
+  const activeAltText =
+    activeSlide?.accessibility_caption ??
+    detail?.accessibility_caption ??
+    postItem?.accessibility_caption ??
+    `Media ${item.shortcode ?? item.id}`;
+  const resolvedCaption = postItem?.caption ?? detail?.caption ?? null;
 
   const handleCopy = async (key: string, value: string) => {
     try {
@@ -133,20 +224,93 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         aria-label={isReel ? "Reel details" : "Post details"}
       >
         <div className="ig-lightbox-media">
-          {item.image_url ? (
-            <img
-              src={proxyMediaUrl(item.image_url)}
-              alt={postItem?.accessibility_caption || `Media ${item.shortcode ?? item.id}`}
+          {activeVideoUrl && !videoFailed ? (
+            <video
+              key={activeVideoUrl}
+              src={activeVideoUrl}
+              poster={activeImageUrl ? proxyMediaUrl(activeImageUrl) : undefined}
+              controls
+              autoPlay
+              playsInline
+              loop={isReel}
+              preload="auto"
+              onError={() => {
+                if (!useVideoProxy) {
+                  setUseVideoProxy(true);
+                } else {
+                  setVideoFailed(true);
+                }
+              }}
             />
+          ) : activeImageUrl ? (
+            <img src={proxyMediaUrl(activeImageUrl)} alt={activeAltText} />
           ) : (
             <div className="ig-tile-fallback">No media preview</div>
           )}
+
           <div className="ig-lightbox-media-tag">
-            {isReel
-              ? "REEL"
-              : postItem?.media_type_name.toUpperCase()}
-            {postItem?.carousel_media_count ? ` · ${postItem.carousel_media_count} slides` : ""}
+            {isReel ? "REEL" : postItem?.media_type_name.toUpperCase()}
+            {hasCarousel
+              ? ` · ${slideIndex + 1}/${slides.length}`
+              : postItem?.carousel_media_count
+                ? ` · ${postItem.carousel_media_count} slides`
+                : ""}
           </div>
+
+          {detailLoading && (
+            <div className="ig-media-loading-pill" aria-live="polite">
+              <span className="ig-mini-spinner" />
+              <span>{isReel || postItem?.media_type === 2 ? "Loading video..." : "Loading slides..."}</span>
+            </div>
+          )}
+
+          {hasCarousel && slideIndex > 0 && (
+            <button
+              type="button"
+              className="ig-carousel-btn prev"
+              onClick={() => {
+                setSlideIndex((i) => Math.max(0, i - 1));
+                setUseVideoProxy(false);
+                setVideoFailed(false);
+              }}
+              aria-label="Previous slide"
+            >
+              <ChevronLeftIcon size={18} />
+            </button>
+          )}
+
+          {hasCarousel && slideIndex < slides.length - 1 && (
+            <button
+              type="button"
+              className="ig-carousel-btn next"
+              onClick={() => {
+                setSlideIndex((i) => Math.min(slides.length - 1, i + 1));
+                setUseVideoProxy(false);
+                setVideoFailed(false);
+              }}
+              aria-label="Next slide"
+            >
+              <ChevronRightIcon size={18} />
+            </button>
+          )}
+
+          {hasCarousel && slides.length > 1 && (
+            <div className="ig-carousel-dots" aria-label="Carousel slides">
+              {slides.map((s, idx) => (
+                <button
+                  key={s.id || idx}
+                  type="button"
+                  className={`ig-carousel-dot ${idx === slideIndex ? "is-active" : ""}`}
+                  onClick={() => {
+                    setSlideIndex(idx);
+                    setUseVideoProxy(false);
+                    setVideoFailed(false);
+                  }}
+                  aria-label={`Slide ${idx + 1}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="ig-lightbox-pane">
@@ -186,7 +350,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
                   )}
                 </span>
                 <span className="ig-lightbox-sub">
-                  {formatDateTimeUtc(item.estimated_taken_at)}
+                  {formatDateTimeUtc(detail?.taken_at_iso ?? item.estimated_taken_at)}
                 </span>
               </div>
             </div>
@@ -205,11 +369,31 @@ export const MediaModal: React.FC<MediaModalProps> = ({
           </div>
 
           <div className="ig-lightbox-scroll">
-            {postItem?.caption ? (
+            {detailError && (
+              <div className="ig-video-error-note">
+                Video/carousel stream unavailable ({detailError}).{" "}
+                {item.url && (
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="ig-inline-link">
+                    Watch on Instagram ↗
+                  </a>
+                )}
+              </div>
+            )}
+
+            {videoFailed && rawVideoUrl && (
+              <div className="ig-video-error-note">
+                Browser could not play this video stream directly.{" "}
+                <a href={rawVideoUrl} target="_blank" rel="noopener noreferrer" className="ig-inline-link">
+                  Open MP4 ↗
+                </a>
+              </div>
+            )}
+
+            {resolvedCaption ? (
               <div className="ig-lightbox-caption">
                 <strong>{profile.username}</strong>{" "}
                 <RichText
-                  text={postItem.caption}
+                  text={resolvedCaption}
                   onSelectUsername={(u) => {
                     onClose();
                     onSelectUsername(u);
@@ -218,8 +402,8 @@ export const MediaModal: React.FC<MediaModalProps> = ({
               </div>
             ) : (
               <p className="ig-muted-note">
-                {isReel
-                  ? "Instagram's logged-out reels tab query does not return reel captions."
+                {detailLoading
+                  ? "Fetching caption & stream metadata..."
                   : "No caption text."}
               </p>
             )}
@@ -268,9 +452,21 @@ export const MediaModal: React.FC<MediaModalProps> = ({
                   <dd>{item.type ?? "n/a"} ({item.product_type ?? "n/a"})</dd>
                 </div>
                 <div>
-                  <dt>Est. Taken At</dt>
-                  <dd>{formatDateTimeUtc(item.estimated_taken_at)}</dd>
+                  <dt>{detail?.taken_at_iso ? "Taken At (Exact)" : "Est. Taken At"}</dt>
+                  <dd>{formatDateTimeUtc(detail?.taken_at_iso ?? item.estimated_taken_at)}</dd>
                 </div>
+                {detail?.location?.name && (
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{detail.location.name}</dd>
+                  </div>
+                )}
+                {detail && detail.has_audio !== null && (
+                  <div>
+                    <dt>Audio Track</dt>
+                    <dd>{detail.has_audio ? "Yes" : "No"}</dd>
+                  </div>
+                )}
                 {item.author?.username && (
                   <div>
                     <dt>Author</dt>
@@ -281,16 +477,26 @@ export const MediaModal: React.FC<MediaModalProps> = ({
                 )}
               </dl>
 
-              {postItem?.accessibility_caption && (
+              {activeAltText && (postItem?.accessibility_caption || activeSlide?.accessibility_caption) && (
                 <div className="ig-alt-text-box">
                   <span>Accessibility AI Alt-Text</span>
-                  <p>{postItem.accessibility_caption}</p>
+                  <p>{activeSlide?.accessibility_caption ?? postItem?.accessibility_caption}</p>
                 </div>
               )}
             </div>
           </div>
 
           <div className="ig-lightbox-footer">
+            {rawVideoUrl && (
+              <a
+                href={rawVideoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ig-secondary-btn"
+              >
+                <ExternalLinkIcon size={14} /> Open MP4
+              </a>
+            )}
             {item.url && (
               <button
                 type="button"
@@ -303,7 +509,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
             <button
               type="button"
               className="ig-secondary-btn"
-              onClick={() => handleCopy("json", JSON.stringify(item, null, 2))}
+              onClick={() => handleCopy("json", JSON.stringify(detail ?? item, null, 2))}
             >
               <CopyIcon size={14} /> {copiedKey === "json" ? "Copied JSON" : "Copy JSON"}
             </button>

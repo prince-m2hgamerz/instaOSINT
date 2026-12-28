@@ -138,4 +138,47 @@ export interface RecentSearch {
   is_verified: boolean;
 }
 
+export interface VideoVersion {
+  url: string;
+  type: number | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface CarouselSlide {
+  id: string;
+  media_type: number | null;
+  media_type_name: string;
+  image_url: string | null;
+  video_url: string | null;
+  video_versions: VideoVersion[];
+  width: number | null;
+  height: number | null;
+  accessibility_caption: string | null;
+}
+
+export interface MediaDetail {
+  id: string;
+  shortcode: string | null;
+  url: string;
+  media_type: number | null;
+  media_type_name: string;
+  product_type: string | null;
+  image_url: string | null;
+  video_url: string | null;
+  video_versions: VideoVersion[];
+  has_audio: boolean | null;
+  width: number | null;
+  height: number | null;
+  caption: string | null;
+  accessibility_caption: string | null;
+  like_count: number | null;
+  comment_count: number | null;
+  like_and_view_counts_disabled: boolean;
+  taken_at_unix: number | null;
+  taken_at_iso: string | null;
+  location: { id: string | number | null; name: string } | null;
+  carousel_media: CarouselSlide[];
+}
+
 export type ProfileTab = "posts" | "reels" | "osint";

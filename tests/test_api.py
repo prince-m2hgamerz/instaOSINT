@@ -17,7 +17,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import api_client  # noqa: E402
-from api import media, posts, profile, reels, report  # noqa: E402
+from api import item, media, posts, profile, reels, report  # noqa: E402
 from dev_server import DevRouter  # noqa: E402
 
 
@@ -92,6 +92,32 @@ class _MockClient:
             "warnings": [],
         }
 
+    def get_media_detail(self, shortcode: str, kind=None):
+        code = api_client.normalize_shortcode(shortcode)
+        return {
+            "id": "999",
+            "shortcode": code,
+            "url": f"https://www.instagram.com/reel/{code}/",
+            "media_type": 2,
+            "media_type_name": "video",
+            "product_type": "clips",
+            "image_url": "https://scontent.cdninstagram.com/thumb.jpg",
+            "video_url": "https://instagram.fdel1-5.fna.fbcdn.net/video.mp4",
+            "video_versions": [{"url": "https://instagram.fdel1-5.fna.fbcdn.net/video.mp4", "type": 101, "width": 720, "height": 1280}],
+            "has_audio": True,
+            "width": 720,
+            "height": 1280,
+            "caption": "Test reel caption",
+            "accessibility_caption": None,
+            "like_count": 10,
+            "comment_count": 1,
+            "like_and_view_counts_disabled": False,
+            "taken_at_unix": 1700000000,
+            "taken_at_iso": "2023-11-14T22:13:20+00:00",
+            "location": None,
+            "carousel_media": [],
+        }
+
 
 class ClientUnitTests(unittest.TestCase):
     def test_normalize_username_variants(self):
@@ -160,6 +186,7 @@ class ServerlessRouteTests(unittest.TestCase):
             patch.object(profile, "make_client", side_effect=mock_factory),
             patch.object(posts, "make_client", side_effect=mock_factory),
             patch.object(reels, "make_client", side_effect=mock_factory),
+            patch.object(item, "make_client", side_effect=mock_factory),
         ):
             # 200 report
             r = requests.get(f"{self.base}/api/report?username=@NASA", timeout=5)
@@ -175,6 +202,11 @@ class ServerlessRouteTests(unittest.TestCase):
             r = requests.get(f"{self.base}/api/posts?username=nasa&limit=12", timeout=5)
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.json()["pagination"]["end_cursor"], "CUR1")
+
+            # 200 item (video / carousel detail)
+            r = requests.get(f"{self.base}/api/item?shortcode=DhXkmilv2MU&kind=reel", timeout=5)
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.json()["video_url"].endswith(".mp4"))
 
             # 404 user not found
             r = requests.get(f"{self.base}/api/profile?username=missinguser", timeout=5)

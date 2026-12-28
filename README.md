@@ -19,7 +19,8 @@ It replays the same persisted GraphQL requests that `instagram.com`'s **logged-o
   - `GET /api/profile?username=<handle>` — profile header & highlights
   - `GET /api/posts?username=<handle>&after=<cursor>&limit=12` — paginated feed posts
   - `GET /api/reels?username=<handle>&after=<cursor>&limit=12` — paginated reels with like/comment/play counts
-  - `GET /api/media?url=<https_url>` — SSRF-safe Instagram CDN image proxy with edge caching
+  - `GET /api/item?shortcode=<code>&kind=post|reel` — playable MP4 video URLs, carousel slides, and captions
+  - `GET /api/media?url=<https_url>` — SSRF-safe Instagram CDN image & ranged video proxy with edge caching
 - **Standalone Python CLI & Module** (`api_client.py`) — zero framework overhead (`requests` only)
 
 ## Project Structure
